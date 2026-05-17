@@ -1,110 +1,125 @@
-"""
-Nifty Midcap 150 - Historical Data Downloader
-=============================================
-Run చేయడానికి ముందు install చేయండి:
-    pip install yfinance pandas requests
-
-Usage:
-    python download_nifty_midcap150.py
-"""
-
 import yfinance as yf
 import pandas as pd
-from datetime import datetime, timedelta
-import time
 import os
+from datetime import datetime
+import gspread
+from oauth2client.service_account import ServiceAccountCredentials
+import json
 
-# ✅ Nifty Midcap 150 - All 150 companies (NSE symbols)
-NIFTY_MIDCAP_150 = [
-    "ABBOTINDIA", "ABCAPITAL", "ABFRL", "AIAENG", "AJANTPHARM",
-    "ALKEM", "APOLLOTYRE", "APLAPOLLO", "ASTRAL", "ATUL",
-    "AUBANK", "BAJAJHFL", "BALKRISIND", "BALAMINES", "BANDHANBNK",
-    "BANKBARODA", "BEL", "BERGEPAINT", "BHARATFORG", "BHEL",
-    "BLUESTARCO", "BSOFT", "CANFINHOME", "CANBK", "CARBORUNIV",
-    "CASTROLIND", "CDSL", "CESC", "CHALET", "CHAMBLFERT",
-    "CHOLAFIN", "CIPLA", "COALINDIA", "COFORGE", "COLPAL",
-    "CONCOR", "CROMPTON", "CUB", "CUMMINSIND", "CYIENT",
-    "DALBHARAT", "DATAPATTNS", "DEEPAKNTR", "DELTACORP", "DIXON",
-    "DLPL", "DRREDDY", "ELGIEQUIP", "EMAMILTD", "ENDURANCE",
-    "ENGINERSIN", "ESCORTS", "EXIDEIND", "FEDERALBNK", "FINPIPE",
-    "FINEORG", "FLUOROCHEM", "GAIL", "GEPIL", "GLAND",
-    "GLAXO", "GLENTEKLTD", "GMRINFRA", "GODFRYPHLP", "GRANULES",
-    "GRAPHITE", "GREAVESCOT", "GSPL", "GULF", "HAPPSTMNDS",
-    "HDFCAMC", "HDFCLIFE", "HEROMOTOCO", "HFCL", "HIKAL",
-    "HINDPETRO", "HONAUT", "HUDCO", "IBREALEST", "ICICIPRULI",
-    "IDBI", "IDFC", "IDFCFIRSTB", "IEX", "IFBIND",
-    "IGL", "INDHOTEL", "INDIAMART", "INDIANB", "INDIGO",
-    "INDUSINDBK", "INFIBEAM", "INTELLECT", "IOB", "IPCALAB",
-    "IRB", "IRCON", "ISEC", "JBCHEPHARM", "JKCEMENT",
-    "JKLAKSHMI", "JKPAPER", "JSL", "JUBLFOOD", "JUBL",
-    "KAJARIACER", "KALPATPOWR", "KANSAINER", "KEC", "KFINTECH",
-    "KINETIC", "KPITTECH", "KRBL", "KSCL", "LATENTVIEW",
-    "LAURUSLABS", "LICHSGFIN", "LICI", "LTIM", "LUXIND",
-    "MAHINDCIE", "MAHLIFE", "MANAPPURAM", "MARICO", "MASTEK",
-    "MAXHEALTH", "MCX", "MFSL", "MOIL", "MOTHERSON",
-    "MPHASIS", "MRF", "MRPL", "MUTHOOTFIN", "NATCOPHARM",
-    "NAUKRI", "NAVINFLUOR", "NESCO", "NHPC", "NLCINDIA",
-    "NMDC", "NSLNISP", "OBEROIRLTY", "OIL", "OLECTRA",
-    "PAGEIND", "PEL", "PERSISTENT", "PETRONET", "PFC",
-    "PFIZER", "PHOENIXLTD", "PIIND", "PNBHOUSING", "POLYCAB",
-    "POLYMED", "PRAJIND", "PRESTIGE", "PRINCEPIPE", "PSUBANK",
-    "PVR", "RADICO", "RAIN", "RAJESHEXPO", "RAMCOCEM",
-    "RITES", "RVNL", "SAPPHIRE", "SCHNEIDER", "SJVN",
-    "SKFINDIA", "SONACOMS", "SRTRANSFIN", "STARHEALTH", "SUNTV",
-    "SUPRAJIT", "SUPREMEIND", "SUVENPHAR", "TANLA", "TATACOMM",
-    "TATAINVEST", "TATATECH", "TECHNOE", "TEJASNET", "TIINDIA",
-    "TIMKEN", "TRENT", "TRIDENT", "UCOBANK", "UJJIVANSFB",
-    "UNIONBANK", "UNOMINDA", "UTIAMC", "VBL", "VEDL",
-    "VENKEYS", "VIJAYA", "VOLTAMP", "VOLTAS", "VSTIND",
-    "WABAG", "WELCORP", "WHIRLPOOL", "WIPRO", "ZEEL",
-]
-
-# ========== Settings ==========
-START_DATE = "2020-01-01"          # Start date change చేయవచ్చు
-END_DATE   = datetime.today().strftime("%Y-%m-%d")   # Today
-OUTPUT_DIR = "nifty_midcap150_data"
+# ==============================
+# GOOGLE SHEETS AUTH
 # ==============================
 
-def download_all():
-    os.makedirs(OUTPUT_DIR, exist_ok=True)
-    summary = []
+scope = [
+    "https://spreadsheets.google.com/feeds",
+    "https://www.googleapis.com/auth/drive"
+]
 
-    print(f"\n{'='*60}")
-    print(f"  Nifty Midcap 150 Historical Data Download")
-    print(f"  Period: {START_DATE} to {END_DATE}")
-    print(f"{'='*60}\n")
+creds_dict = json.loads(os.environ['GOOGLE_SERVICE_ACCOUNT'])
 
-    for i, symbol in enumerate(NIFTY_MIDCAP_150, 1):
-        ticker = f"{symbol}.NS"
-        try:
-            df = yf.download(ticker, start=START_DATE, end=END_DATE,
-                             progress=False, auto_adjust=True)
-            if df.empty:
-                print(f"[{i:3d}/150] ⚠️  {symbol:20s} - Data not found")
-                summary.append({"Symbol": symbol, "Status": "No Data", "Rows": 0})
-            else:
-                filepath = os.path.join(OUTPUT_DIR, f"{symbol}.csv")
-                df.to_csv(filepath)
-                print(f"[{i:3d}/150] ✅  {symbol:20s} - {len(df)} rows saved")
-                summary.append({"Symbol": symbol, "Status": "Success", "Rows": len(df)})
-        except Exception as e:
-            print(f"[{i:3d}/150] ❌  {symbol:20s} - Error: {e}")
-            summary.append({"Symbol": symbol, "Status": f"Error: {e}", "Rows": 0})
+creds = ServiceAccountCredentials.from_json_keyfile_dict(creds_dict, scope)
+client = gspread.authorize(creds)
 
-        time.sleep(0.3)  # Rate limiting
+sheet = client.open("Nifty Midcap 150 RSI").sheet1
 
-    # Save summary
-    summary_df = pd.DataFrame(summary)
-    summary_path = os.path.join(OUTPUT_DIR, "_SUMMARY.csv")
-    summary_df.to_csv(summary_path, index=False)
+# Clear old data
+sheet.clear()
 
-    success = summary_df[summary_df["Status"] == "Success"].shape[0]
-    print(f"\n{'='*60}")
-    print(f"  Download Complete!")
-    print(f"  ✅ Success : {success}")
-    print(f"  ❌ Failed  : {150 - success}")
-    print(f"  📁 Folder  : {os.path.abspath(OUTPUT_DIR)}")
-    print(f"{'='*60}\n")
+# ==============================
+# STOCK LIST
+# ==============================
 
-if __name__ == "__main__":
-    download_all()
+stocks = [
+    "ABBOTINDIA.NS","ABCAPITAL.NS","ABFRL.NS","AEGISLOG.NS",
+    "ALKEM.NS","APLAPOLLO.NS","APOLLOTYRE.NS","ASHOKLEY.NS",
+    "ASTRAL.NS","AUROPHARMA.NS","BALKRISIND.NS","BANKBARODA.NS",
+    "BEL.NS","BHARATFORG.NS","BHEL.NS","BIOCON.NS",
+    "CANBK.NS","COFORGE.NS","COLPAL.NS","CONCOR.NS",
+    "CROMPTON.NS","DALBHARAT.NS","DEEPAKNTR.NS","ESCORTS.NS",
+    "EXIDEIND.NS","FEDERALBNK.NS","GLENMARK.NS","GMRINFRA.NS",
+    "HINDPETRO.NS","IDFCFIRSTB.NS","INDHOTEL.NS","INDUSTOWER.NS",
+    "IRCTC.NS","JINDALSTEL.NS","JSWENERGY.NS","LICHSGFIN.NS",
+    "LUPIN.NS","MRF.NS","MUTHOOTFIN.NS","NAUKRI.NS",
+    "NMDC.NS","OBEROIRLTY.NS","OIL.NS","PAGEIND.NS",
+    "PETRONET.NS","PIDILITIND.NS","PNB.NS","POLYCAB.NS",
+    "RECLTD.NS","SAIL.NS","SHREECEM.NS","SRF.NS",
+    "SUNTV.NS","TATACOMM.NS","TORNTPHARM.NS","TRENT.NS",
+    "TVSMOTOR.NS","UBL.NS","UNIONBANK.NS","UPL.NS",
+    "VEDL.NS","VOLTAS.NS","ZEEL.NS"
+]
+
+# ==============================
+# RSI FUNCTION
+# ==============================
+
+def calculate_rsi(data, period=14):
+    delta = data.diff()
+
+    gain = delta.where(delta > 0, 0)
+    loss = -delta.where(delta < 0, 0)
+
+    avg_gain = gain.rolling(window=period).mean()
+    avg_loss = loss.rolling(window=period).mean()
+
+    rs = avg_gain / avg_loss
+
+    rsi = 100 - (100 / (1 + rs))
+
+    return rsi
+
+# ==============================
+# DOWNLOAD & CALCULATE
+# ==============================
+
+results = []
+
+for stock in stocks:
+
+    try:
+        df = yf.download(stock, period="6mo", interval="1d", progress=False)
+
+        if df.empty:
+            print(f"{stock} -> No data")
+            continue
+
+        close = df['Close']
+
+        rsi22 = round(calculate_rsi(close, 22).iloc[-1], 2)
+        rsi44 = round(calculate_rsi(close, 44).iloc[-1], 2)
+        rsi66 = round(calculate_rsi(close, 66).iloc[-1], 2)
+
+        current_price = round(close.iloc[-1], 2)
+
+        results.append([
+            stock.replace(".NS",""),
+            current_price,
+            rsi22,
+            rsi44,
+            rsi66,
+            datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        ])
+
+        print(f"{stock} -> Success")
+
+    except Exception as e:
+        print(f"{stock} -> Failed : {e}")
+
+# ==============================
+# SAVE TO GOOGLE SHEET
+# ==============================
+
+headers = [
+    "NSE Symbol",
+    "Current Price",
+    "RSI 22",
+    "RSI 44",
+    "RSI 66",
+    "Updated Time"
+]
+
+sheet.append_row(headers)
+
+for row in results:
+    sheet.append_row(row)
+
+print("Google Sheet Updated Successfully")
