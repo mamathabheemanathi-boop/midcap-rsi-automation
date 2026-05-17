@@ -1,0 +1,26 @@
+name: Midcap RSI Automation
+
+on:
+  schedule:
+    - cron: '0 13 * * 1-5'
+  workflow_dispatch:
+
+jobs:
+  run-rsi:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install libraries
+        run: |
+          pip install yfinance pandas ta gspread oauth2client openpyxl
+
+      - name: Run Python script
+        run: python download_nifty_midcap150.py
